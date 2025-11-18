@@ -3,9 +3,11 @@
   <ItemGroup>
     <ClInclude Include="MemoryPool.h" />
     <ClInclude Include="GlobalTime.h" />
+    <ClInclude Include="MemoryPoolB.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="MemoryPool.cpp" />
     <ClCompile Include="main.cpp" />
+    <ClCompile Include="MemoryPoolB.cpp" />
   </ItemGroup>
 </Project>
