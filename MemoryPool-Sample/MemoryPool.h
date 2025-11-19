@@ -1,7 +1,7 @@
 ﻿#pragma once
 #include <cstddef>
 #include <queue>
-
+#include <mutex>
 
 struct BlockHeader
 {
@@ -49,6 +49,7 @@ public:
 public:
 	void* Alloc(size_t size)
 	{
+		std::lock_guard<std::mutex> lock(_lock);
 		auto bucketIdx = GetBucket(size); // 버킷 Idx
 		auto blockIdx = q[bucketIdx].front(); q[bucketIdx].pop(); // 버킷에서 몇번째 위치인지?
 
@@ -74,6 +75,7 @@ public:
 		int bucketIdx = header->bucketIdx;
 		int blockIdx = header->blockIndex;
 
+		std::lock_guard<std::mutex> lock(_lock);
 		q[bucketIdx].push(blockIdx);
 	}
 private:
@@ -91,6 +93,7 @@ private:
 	std::queue<int>* q;
 	std::vector<size_t> bucketOffset; // 각 Bucket의 시작 주소
 
+	std::mutex _lock;
 	// 메모리 할때마다 증가
 	// 
 };

@@ -4,9 +4,15 @@
 #include <iostream>
 #include "GlobalTime.h"
 #include <atomic>
+#include <thread>
+#include <functional>
+
 
 MemoryPool memoryPool;
 MemoryPoolB memoryPool_B;
+
+const int TEST_COUNT = 1'000'000;
+
 
 struct Animal
 {
@@ -50,6 +56,13 @@ private:
 	std::string name{};
 };
 
+template <typename Func>
+void Run(Func&& func)
+{
+	auto t = std::thread(func);
+	t.join();
+}
+
 Animal* CreateAnimal()
 {
 	void* memory = memoryPool.Alloc(sizeof(Animal));
@@ -79,7 +92,7 @@ void DestroyAnimal_B(Animal* animal)
 void Test_InsertDelete_NoMemoryPool()
 {
 	auto now_no = TimeUtil::GetCurrentTime();
-	for (int i = 0; i < 1000000; i++)
+	for (int i = 0; i < TEST_COUNT; i++)
 	{
 		Animal* animal = new Animal();
 		delete animal;
@@ -88,7 +101,7 @@ void Test_InsertDelete_NoMemoryPool()
 
 	std::cout << "No MemoryPool 걸린 시간 : " << end_no - now_no << std::endl;
 	std::cout << "Ctor 호출: " << Animal::GetCtorCnt()
-		<< "Dtor 호출: " << Animal::GetDtorCnt()
+		<< " Dtor 호출: " << Animal::GetDtorCnt()
 		<< "\n";
 	Animal::ClearStatistics();
 }
@@ -96,7 +109,7 @@ void Test_InsertDelete_NoMemoryPool()
 void Test_InsertDelete_MemoryPool()
 {
 	auto now_pool = TimeUtil::GetCurrentTime();
-	for (int i = 0; i < 1000000; i++)
+	for (int i = 0; i < TEST_COUNT; i++)
 	{
 		Animal* animal = CreateAnimal();
 		DestroyAnimal(animal);
@@ -105,7 +118,7 @@ void Test_InsertDelete_MemoryPool()
 
 	std::cout << "MemoryPool 걸린 시간 : " << end_pool - now_pool << std::endl;
 	std::cout << "Ctor 호출: " << Animal::GetCtorCnt()
-		<< "Dtor 호출: " << Animal::GetDtorCnt()
+		<< " Dtor 호출: " << Animal::GetDtorCnt()
 		<< "\n";
 	Animal::ClearStatistics();
 }
@@ -113,7 +126,7 @@ void Test_InsertDelete_MemoryPool()
 void Test_InsertDelete_MemoryPool_B()
 {
 	auto now_pool_B = TimeUtil::GetCurrentTime();
-	for (int i = 0; i < 1000000; i++)
+	for (int i = 0; i < TEST_COUNT; i++)
 	{
 		Animal* animal = CreateAnimal_B();
 		DestroyAnimal_B(animal);
@@ -122,7 +135,7 @@ void Test_InsertDelete_MemoryPool_B()
 
 	std::cout << "MemoryPool_B 걸린 시간 : " << end_pool_B - now_pool_B << std::endl;
 	std::cout << "Ctor 호출: " << Animal::GetCtorCnt()
-		<< "Dtor 호출: " << Animal::GetDtorCnt()
+		<< " Dtor 호출: " << Animal::GetDtorCnt()
 		<< "\n";
 
 	Animal::ClearStatistics();
@@ -131,7 +144,7 @@ void Test_InsertDelete_MemoryPool_B()
 void Test_Insert_MemoryPool_B()
 {
 	auto now_pool_B = TimeUtil::GetCurrentTime();
-	for (int i = 0; i < 1000000; i++)
+	for (int i = 0; i < TEST_COUNT; i++)
 	{
 		Animal* animal = CreateAnimal_B();
 	}
@@ -139,7 +152,7 @@ void Test_Insert_MemoryPool_B()
 
 	std::cout << "MemoryPool_B 걸린 시간 : " << end_pool_B - now_pool_B << std::endl;
 	std::cout << "Ctor 호출: " << Animal::GetCtorCnt()
-		<< "Dtor 호출: " << Animal::GetDtorCnt()
+		<< " Dtor 호출: " << Animal::GetDtorCnt()
 		<< "\n";
 
 	Animal::ClearStatistics();
@@ -148,7 +161,7 @@ void Test_Insert_MemoryPool_B()
 void Test_Insert_MemoryPool()
 {
 	auto now_pool_B = TimeUtil::GetCurrentTime();
-	for (int i = 0; i < 1000000; i++)
+	for (int i = 0; i < TEST_COUNT; i++)
 	{
 		Animal* animal = CreateAnimal();
 	}
@@ -165,7 +178,7 @@ void Test_Insert_MemoryPool()
 void Test_Insert_NoMemoryPool()
 {
 	auto now_pool = TimeUtil::GetCurrentTime();
-	for (int i = 0; i < 1000000; i++)
+	for (int i = 0; i < TEST_COUNT; i++)
 	{
 		Animal* animal = new Animal();
 	}
@@ -173,17 +186,51 @@ void Test_Insert_NoMemoryPool()
 
 	std::cout << "MemoryPool 걸린 시간 : " << end_pool - now_pool << std::endl;
 	std::cout << "Ctor 호출: " << Animal::GetCtorCnt()
-		<< "Dtor 호출: " << Animal::GetDtorCnt()
+		<< " Dtor 호출: " << Animal::GetDtorCnt()
 		<< "\n";
 	Animal::ClearStatistics();
 }
+
+void Test_Multiple_Threads(std::function<void(void)>&& func, std::string name)
+{
+	auto now_pool = TimeUtil::GetCurrentTime();
+	for (int i = 0; i < 3; ++i)
+	{
+		Run([&func]()
+			{
+				func();
+			});
+
+	}
+	auto end_pool = TimeUtil::GetCurrentTime();
+	std::cout << "-------------------------------------------------------" << std::endl;
+	std::cout << name << " 총 걸린시간: " << end_pool - now_pool << std::endl;
+	std::cout << "-------------------------------------------------------" << std::endl;
+}
+
+
 int main()
 {
+
 	Test_InsertDelete_NoMemoryPool();
 	Test_InsertDelete_MemoryPool();
+
 	Test_InsertDelete_MemoryPool_B();
 
 	Test_Insert_NoMemoryPool();
 	//Test_Insert_MemoryPool(); // Error
 	Test_Insert_MemoryPool_B();
+
+	
+	std::cout << "--------------------멀티 스레드 테스트 1. Insert----------------" << std::endl;
+	Test_Multiple_Threads(&Test_Insert_NoMemoryPool, "Insert NoMemoryPool");
+	//Test_Multiple_Threads(&Test_Insert_MemoryPool); // Error
+	Test_Multiple_Threads(&Test_Insert_MemoryPool_B, "Insert MemoryPool_B");
+
+	std::cout << "--------------------멀티 스레드 테스트 2. InsertDelete----------------" << std::endl;
+	Test_Multiple_Threads(&Test_InsertDelete_NoMemoryPool, "InsertDelete NoMemoryPool");
+	//Test_Multiple_Threads(&Test_Insert_MemoryPool); // Error
+	Test_Multiple_Threads(&Test_InsertDelete_MemoryPool_B, "InsertDelete MemoryPool_B");
+	
+
 }

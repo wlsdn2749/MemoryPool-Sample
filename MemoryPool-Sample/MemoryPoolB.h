@@ -3,6 +3,8 @@
 #include <list>
 
 #include <deque>
+#include <mutex>
+
 using byte = unsigned char;
 
 struct MemoryHeader
@@ -35,29 +37,37 @@ public:
 			raw->bucketId = -1; // 풀 미사용 표시 (예시)
 			return raw + 1;
 		}
-		 
-		if (!buckets[bucketId].empty())
-		{
-			auto* ptr = buckets[bucketId].front(); buckets[bucketId].pop_front();
-			return ptr + 1;
-		}
+		
 
 		auto bucketSize = GetBucketSize(bucketId);
 		auto memorySize = bucketSize + sizeof(MemoryHeader);
+
+		
+
 		if (POOL_SIZE < startIdx + memorySize) // POOL_SIZE보다 더 큰 영역을 할당하려고 한 경우
 		{
 			MemoryReAlloc();
 		}
 
-		byte* raw = memory + startIdx; // 시작 위치 주소
-		startIdx += bucketSize + sizeof(MemoryHeader);
+		MemoryHeader* ptr;
+		std::lock_guard<std::mutex> lock(_lock);
+
+		if (!buckets[bucketId].empty())
+		{
+			ptr = buckets[bucketId].front(); buckets[bucketId].pop_front();
+		}
 		
-		auto* header = reinterpret_cast<MemoryHeader*>(raw);
-		header->bucketId = bucketId;
+		else
+		{
+			byte* raw = memory + startIdx; // 시작 위치 주소
+			startIdx += bucketSize + sizeof(MemoryHeader);
 
-		void* ptr = header + 1;
+			auto* header = reinterpret_cast<MemoryHeader*>(raw);
+			header->bucketId = bucketId;
 
-		return ptr;
+			ptr = header;
+		}
+		return ptr + 1;
 	}
 
 	void Dealloc(void* data)
@@ -71,12 +81,14 @@ public:
 			return;
 		}
 
+		std::lock_guard<std::mutex> lock(_lock);
 		buckets[bucketId].push_front(header);
 	}
 
 private:
 	void MemoryReAlloc()
 	{
+		std::lock_guard<std::mutex> lock(_lock);
 		startIdx = 0;
 		memory = new byte[POOL_SIZE];
 		memories.emplace_back(memory);
@@ -105,5 +117,7 @@ private:
 	byte* memory;
 	std::vector<byte*> memories;
 	std::vector<std::list<MemoryHeader*>> buckets; // 8, 32, 128, 512
+	std::mutex _lock;
+	
 };
 
